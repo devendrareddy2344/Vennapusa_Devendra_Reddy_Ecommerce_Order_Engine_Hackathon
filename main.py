@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from decimal import Decimal, InvalidOperation
 
-from order_engine import OrderEngine, OrderStatus
+from services.order_service import OrderEngine, OrderStatus
 
 
 def _read_int(prompt: str) -> int:

@@ -50,6 +50,13 @@ This is a menu-driven **CLI** backend simulation for a distributed e-commerce or
    - `python main.py`
 3. Use the CLI menu to add products, manipulate carts, place/cancel orders, and run concurrency tests.
 
+## Project Structure
+- `main.py`: CLI menu entrypoint.
+- `services/`: microservice-style wrappers (`product_service.py`, `cart_service.py`, `order_service.py`, `payment_service.py`, `event_service.py`).
+- `models/`: model/type wrappers.
+- `utils/`: utilities wrappers (logger, idempotency, lock manager placeholder).
+- `data/`: storage wrapper placeholder (in-memory).
+
 ## Notes for Submission
-- Upload `main.py`, `order_engine.py`, and this `README.md` to your GitHub repository.
+- Upload `main.py`, `order_engine.py`, the `services/`, `models/`, `utils/`, `data/` folders, and this `README.md` to your GitHub repository.
 

@@ -174,6 +174,10 @@ class OrderEngine:
         self._user_order_times: Dict[str, List[datetime]] = {}
         self._fraud_lock = threading.RLock()
 
+        # For idempotency: if cart is cleared after a successful/failed placement,
+        # allow subsequent "Place Order" clicks to return the same order.
+        self._last_cart_signature_per_user: Dict[str, str] = {}
+
         # Background reservation expiry.
         self._stop_expiry = threading.Event()
         self._expiry_thread = threading.Thread(target=self._reservation_expiry_loop, daemon=True)
@@ -488,10 +492,21 @@ class OrderEngine:
         with user_lock:
             cart = self._ensure_cart(user_id)
             if not cart.items:
+                last_sig = self._last_cart_signature_per_user.get(user_id)
+                if last_sig is not None:
+                    existing_order_id = self._idempotency.get_order_id(user_id, last_sig)
+                    if existing_order_id is not None:
+                        existing = self._orders.get(existing_order_id)
+                        if existing is not None:
+                            self._log(
+                                f"USER_{user_id} idempotent place_order returned ORDER_{existing_order_id} status={existing.status} (cart cleared)"
+                            )
+                            return existing_order_id
                 raise ValueError("Cart is empty")
 
             # Idempotency: same cart snapshot should not create duplicates.
             cart_sig = self._cart_signature(user_id, cart)
+            self._last_cart_signature_per_user[user_id] = cart_sig
             existing_order_id = self._idempotency.get_order_id(user_id, cart_sig)
             if existing_order_id is not None:
                 existing = self._orders.get(existing_order_id)
@@ -634,7 +649,7 @@ class OrderEngine:
                 handlers["PAYMENT_SUCCESS"] = handle_payment_success
                 def handle_payment_failed(ev: Event) -> None:
                     # ORDER_CREATED handler already transitioned to PENDING_PAYMENT.
-                    self._transition_order(order, OrderStatus.CANCELLED)
+                    self._transition_order(order, OrderStatus.FAILED)
                     self._log(f"ORDER_{order_id} payment_failed")
                     rollback()
                     raise _StopProcessing()
